@@ -195,7 +195,15 @@ async function launchGameScene(gameInfo: GameInfo, scene: Scene): Promise<void> 
   fs.writeFileSync(preloadStub, `
 if (!window.nw) {
   const dataPath = require('os').homedir() + '/.rpgm-scene-player'
-  const app = { argv: [], dataPath: dataPath }
+  const app = {
+    argv: [],
+    dataPath: dataPath,
+    get: function(key) { return this[key] },
+    set: function(key, value) { this[key] = value },
+    clearCache: function() {},
+    clearAppCache: function() {},
+    quit: function() { try { require('electron').remote.app.quit() } catch(e) { window.close() } }
+  }
   window.nw = {
     App: app,
     gui: {
