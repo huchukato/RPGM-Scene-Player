@@ -71,7 +71,6 @@ ipcMain.on('scene-finished', () => {
   if (gameWindow && !gameWindow.isDestroyed()) {
     gameWindow.close()
   }
-  gameWindow = null
 })
 
 ipcMain.handle('select-game-folder', async () => {
@@ -184,10 +183,10 @@ async function launchGameScene(gameInfo: GameInfo, scene: Scene): Promise<void> 
     fs.writeFileSync(pluginsJsPath, pluginsJs)
   }
 
-  if (gameWindow && !gameWindow.isDestroyed()) {
+  if (gameWindow) {
     gameWindow.close()
+    gameWindow = null
   }
-  gameWindow = null
 
   const indexHtml = path.join(tempDir, 'index.html')
 
@@ -195,25 +194,13 @@ async function launchGameScene(gameInfo: GameInfo, scene: Scene): Promise<void> 
   fs.writeFileSync(preloadStub, `
 if (!window.nw) {
   const dataPath = require('os').homedir() + '/.rpgm-scene-player'
-  const app = {
-    argv: [],
-    dataPath: dataPath,
-    get: function(key) { return this[key] },
-    set: function(key, value) { this[key] = value },
-    clearCache: function() {},
-    clearAppCache: function() {},
-    quit: function() { try { require('electron').remote.app.quit() } catch(e) { window.close() } }
-  }
-  const windowStub = { on: function() {}, close: function() {}, menu: null, focus: function() {} }
+  const app = { argv: [], dataPath: dataPath }
   window.nw = {
     App: app,
-    Window: {
-      get: function() { return windowStub }
-    },
     gui: {
       App: app,
       Window: {
-        get: function() { return windowStub }
+        get: function() { return { menu: null, focus: function() {}, close: function() {} } }
       },
       Menu: function(opts) {
         this.type = opts && opts.type
@@ -250,10 +237,6 @@ if (global.require) global.require = patchedRequire
     if (level === 0) console.log(prefix, message)
     else if (level === 1) console.warn(prefix, message)
     else console.error(prefix, message)
-  })
-
-  gWin.on('closed', () => {
-    gameWindow = null
   })
 
   await gWin.loadFile(indexHtml)

@@ -33,13 +33,9 @@
     console.error('RPGMSceneLauncher: failed to read scene-launch.json', e);
   }
 
-  console.error('RPGMSceneLauncher: loaded, launchConfig=' + (launchConfig ? 'yes' : 'no'));
-
   var _Scene_Boot_start = Scene_Boot.prototype.start;
   Scene_Boot.prototype.start = function() {
     if (launchConfig) {
-      console.error('RPGMSceneLauncher: Scene_Boot.start');
-      Scene_Base.prototype.start.call(this);
       DataManager.setupNewGame();
       SceneManager.goto(Scene_Map);
     } else {
