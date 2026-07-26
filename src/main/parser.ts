@@ -214,6 +214,17 @@ function extractVideoName(cmd: GameCommand): string | null {
     if (newMatch) return newMatch[1]
   }
 
+  if (cmd.code === 357) {
+    // MZ plugin command: PKD_VPlayer ShowVAnim uses the 'id' arg as the .webm filename
+    // parameters: [pluginName, commandName, displayName, args]
+    const pluginName = (cmd.parameters[0] as string) || ''
+    const commandName = (cmd.parameters[1] as string) || ''
+    if (pluginName === 'PKD_VPlayer' && commandName === 'ShowVAnim') {
+      const args = (cmd.parameters[3] as any) || {}
+      if (args.id) return args.id
+    }
+  }
+
   return null
 }
 
