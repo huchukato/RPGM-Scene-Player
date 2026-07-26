@@ -1,0 +1,14 @@
+node_modules
+out
+release
+dev.log
+*.log
+.DS_Store
+RELEASES.md
+.env
+.env.*
+.idea
+.vscode
+coverage
+dist
+*.local

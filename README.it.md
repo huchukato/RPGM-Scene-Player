@@ -1,0 +1,81 @@
+# RPGM Scene Player
+
+Un **Scene Player** cross-platform per giochi **RPG Maker MV/MZ**.
+
+Scansiona i file JSON di `data/` e la cartella `movies/` del gioco, raggruppa i video in scene e li riproduce tramite il motore di gioco originale, in modo che cicli, dialoghi e scelte funzionino esattamente come nello Scene Player in-game.
+
+## Caratteristiche
+
+- Rilevamento automatico del gioco (`.app` di macOS, cartelle `www/` o `app.nw`).
+- Parser dei comandi evento RPG Maker (`Show Text`, `Show Picture`, `Play Movie`, chiamate `YSP_VideoPlayer`).
+- Catalogo scene dai `CommonEvents` chiamati `SCN - *` quando disponibili.
+- Generazione anteprime per ogni scena con `ffmpeg`.
+- Interfaccia React con griglia scene ricercabile e categorizzata.
+- Lancio delle scene nel motore RPG Maker originale per una riproduzione fedele.
+- Chiusura automatica della finestra di gioco al termine della scena.
+
+## Requisiti
+
+- Node.js 18+
+- npm 9+
+- `ffmpeg` (per generare le anteprime)
+
+## Installazione
+
+```bash
+npm install
+```
+
+## Sviluppo
+
+```bash
+npm run dev
+```
+
+## Build
+
+### macOS
+
+```bash
+npm run dist -- --mac
+```
+
+Il `.dmg` viene creato in `release/`.
+
+### Linux
+
+```bash
+npm run dist -- --linux
+```
+
+L'archivio portatile viene creato in `release/`.
+
+### Windows
+
+```bash
+npm run dist -- --win
+```
+
+L'installer `.zip` viene creato in `release/`.
+
+## Uso
+
+1. Avvia l'app.
+2. Clicca **.app** (macOS) o **Folder** e seleziona il gioco:
+   - il bundle `.app` di macOS;
+   - la cartella che contiene il `.app`;
+   - oppure la cartella `www`/`app.nw`.
+3. Scegli una scena dalla griglia e clicca **Play Scene in Game**.
+4. Si apre la finestra di gioco, riproduce la scena e si chiude automaticamente al termine.
+
+## Note
+
+- I file del gioco non vengono mai modificati.
+- I binari di release (`release/`) non sono inclusi nel repository; vengono caricati separatamente nelle GitHub Releases.
+
+## Struttura del progetto
+
+- `src/main/` – processo principale di Electron, dialoghi, parser.
+- `src/preload/` – bridge sicuro tra UI e main.
+- `src/renderer/` – interfaccia React.
+- `public/scene-launcher.js` – plugin RPG Maker che riproduce i comandi della scena nel motore di gioco.
