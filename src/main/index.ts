@@ -71,6 +71,7 @@ ipcMain.on('scene-finished', () => {
   if (gameWindow && !gameWindow.isDestroyed()) {
     gameWindow.close()
   }
+  gameWindow = null
 })
 
 ipcMain.handle('select-game-folder', async () => {
@@ -183,10 +184,10 @@ async function launchGameScene(gameInfo: GameInfo, scene: Scene): Promise<void> 
     fs.writeFileSync(pluginsJsPath, pluginsJs)
   }
 
-  if (gameWindow) {
+  if (gameWindow && !gameWindow.isDestroyed()) {
     gameWindow.close()
-    gameWindow = null
   }
+  gameWindow = null
 
   const indexHtml = path.join(tempDir, 'index.html')
 
@@ -237,6 +238,10 @@ if (global.require) global.require = patchedRequire
     if (level === 0) console.log(prefix, message)
     else if (level === 1) console.warn(prefix, message)
     else console.error(prefix, message)
+  })
+
+  gWin.on('closed', () => {
+    gameWindow = null
   })
 
   await gWin.loadFile(indexHtml)

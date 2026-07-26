@@ -1,10 +1,20 @@
 # RPGM Scene Player
 
+<p align="center">
+  <img src="img/logo_512.png" width="128" alt="Logo di RPGM Scene Player" />
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/versione-0.1.0-blue" alt="Versione" />
+  <img src="https://img.shields.io/badge/licenza-MIT-green" alt="Licenza" />
+  <img src="https://img.shields.io/badge/piattaforme-macOS%20%7C%20Linux%20%7C%20Windows-lightgrey" alt="Piattaforme" />
+</p>
+
 Un **Scene Player** cross-platform per giochi **RPG Maker MV/MZ**.
 
 Scansiona i file JSON di `data/` e la cartella `movies/` del gioco, raggruppa i video in scene e li riproduce tramite il motore di gioco originale, in modo che cicli, dialoghi e scelte funzionino esattamente come nello Scene Player in-game.
 
-## Caratteristiche
+## ✨ Caratteristiche
 
 - Rilevamento automatico del gioco (`.app` di macOS, cartelle `www/` o `app.nw`).
 - Parser dei comandi evento RPG Maker (`Show Text`, `Show Picture`, `Play Movie`, chiamate `YSP_VideoPlayer`).
@@ -14,25 +24,25 @@ Scansiona i file JSON di `data/` e la cartella `movies/` del gioco, raggruppa i 
 - Lancio delle scene nel motore RPG Maker originale per una riproduzione fedele.
 - Chiusura automatica della finestra di gioco al termine della scena.
 
-## Requisiti
+## 📋 Requisiti
 
 - Node.js 18+
 - npm 9+
 - `ffmpeg` (per generare le anteprime)
 
-## Installazione
+## 🚀 Installazione
 
 ```bash
 npm install
 ```
 
-## Sviluppo
+## 🛠️ Sviluppo
 
 ```bash
 npm run dev
 ```
 
-## Build
+## 🔨 Build
 
 ### macOS
 
@@ -58,7 +68,7 @@ npm run dist -- --win
 
 L'installer `.zip` viene creato in `release/`.
 
-## Uso
+## 🎮 Uso
 
 1. Avvia l'app.
 2. Clicca **.app** (macOS) o **Folder** e seleziona il gioco:
@@ -68,12 +78,12 @@ L'installer `.zip` viene creato in `release/`.
 3. Scegli una scena dalla griglia e clicca **Play Scene in Game**.
 4. Si apre la finestra di gioco, riproduce la scena e si chiude automaticamente al termine.
 
-## Note
+## 📝 Note
 
 - I file del gioco non vengono mai modificati.
 - I binari di release (`release/`) non sono inclusi nel repository; vengono caricati separatamente nelle GitHub Releases.
 
-## Struttura del progetto
+## 📁 Struttura del progetto
 
 - `src/main/` – processo principale di Electron, dialoghi, parser.
 - `src/preload/` – bridge sicuro tra UI e main.
