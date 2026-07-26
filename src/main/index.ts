@@ -204,12 +204,16 @@ if (!window.nw) {
     clearAppCache: function() {},
     quit: function() { try { require('electron').remote.app.quit() } catch(e) { window.close() } }
   }
+  const windowStub = { on: function() {}, close: function() {}, menu: null, focus: function() {} }
   window.nw = {
     App: app,
+    Window: {
+      get: function() { return windowStub }
+    },
     gui: {
       App: app,
       Window: {
-        get: function() { return { menu: null, focus: function() {}, close: function() {} } }
+        get: function() { return windowStub }
       },
       Menu: function(opts) {
         this.type = opts && opts.type
