@@ -10,6 +10,7 @@ export interface API {
   discoverGame: (folder: string) => Promise<GameInfo | null>
   parseScenes: (gameInfo: GameInfo) => Promise<Scene[]>
   launchScene: (gameInfo: GameInfo, scene: Scene) => Promise<void>
+  getRendererScale: () => Promise<{ zoomFactor: number; zoomLevel: number }>
 }
 
 contextBridge.exposeInMainWorld('electronAPI', {
@@ -17,5 +18,6 @@ contextBridge.exposeInMainWorld('electronAPI', {
   selectGameApp: () => ipcRenderer.invoke('select-game-app'),
   discoverGame: (folder: string) => ipcRenderer.invoke('discover-game', folder),
   parseScenes: (gameInfo: GameInfo) => ipcRenderer.invoke('parse-scenes', gameInfo),
-  launchScene: (gameInfo: GameInfo, scene: Scene) => ipcRenderer.invoke('launch-scene', gameInfo, scene)
+  launchScene: (gameInfo: GameInfo, scene: Scene) => ipcRenderer.invoke('launch-scene', gameInfo, scene),
+  getRendererScale: () => ipcRenderer.invoke('get-renderer-scale')
 } as API)

@@ -44,11 +44,13 @@ export function discoverGame(folder: string): GameInfo | null {
 
     const engine = detectEngine(base)
     const title = readGameTitle(base)
+    const rpgMakerVersion = readRpgMakerVersion(base)
 
     return {
       folder,
       wwwPath: base,
       engine,
+      rpgMakerVersion,
       title,
       dataPath,
       moviesPath
@@ -72,6 +74,35 @@ function readGameTitle(base: string): string {
   } catch {
     return 'RPG Maker Game'
   }
+}
+
+function readRpgMakerVersion(base: string): string {
+  try {
+    const coreFile = fs.existsSync(path.join(base, 'js/rmmz_core.js'))
+      ? 'js/rmmz_core.js'
+      : 'js/rpg_core.js'
+    const core = fs.readFileSync(path.join(base, coreFile), 'utf-8')
+    const match = core.match(/Utils\.RPGMAKER_VERSION\s*=\s*["']([^"']+)["']/)
+    return match ? match[1] : '0.0.0'
+  } catch {
+    return '0.0.0'
+  }
+}
+
+function compareVersion(a: string, b: string): number {
+  const parse = (v: string) => v.split(/[.-]/).map(p => parseInt(p, 10) || 0)
+  const pa = parse(a)
+  const pb = parse(b)
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const da = pa[i] || 0
+    const db = pb[i] || 0
+    if (da !== db) return da - db
+  }
+  return 0
+}
+
+export function isModernGame(gameInfo: GameInfo): boolean {
+  return compareVersion(gameInfo.rpgMakerVersion, '1.7.0') >= 0
 }
 
 export async function parseScenes(gameInfo: GameInfo): Promise<Scene[]> {
@@ -214,6 +245,16 @@ function extractVideoName(cmd: GameCommand): string | null {
     if (newMatch) return newMatch[1]
   }
 
+  // MZ plugin command: PKD_VPlayer ShowVAnim (parameters[3] holds the args object)
+  if (cmd.code === 357 && cmd.parameters.length >= 4) {
+    const pluginName = cmd.parameters[0] as string
+    const pluginCommand = cmd.parameters[1] as string
+    const args = cmd.parameters[3] as Record<string, unknown> | undefined
+    if (pluginName === 'PKD_VPlayer' && pluginCommand === 'ShowVAnim' && args && args.id) {
+      return String(args.id)
+    }
+  }
+
   return null
 }
 
@@ -344,7 +385,7 @@ function deriveCategory(eventName: string, firstVideo: string, texts: string[]):
 function filterSceneCommands(commands: GameCommand[]): GameCommand[] {
   // Remove commands that would prompt the user or show in-game messages;
   // keep the load/isReady/loop structure intact.
-  const skippedCodes = new Set([101, 102, 103, 104, 115, 119, 401, 402, 403, 404, 411])
+  const skippedCodes = new Set([115, 119])
   return commands.filter(cmd => !skippedCodes.has(cmd.code))
 }
 

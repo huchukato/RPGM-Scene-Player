@@ -120,10 +120,10 @@ function App() {
       <header className="header">
         <h1>RPGM Scene Player</h1>
         <div className="header-actions">
-          <button onClick={openGameApp} disabled={loading}>
+          <button onClick={openGameApp}>
             {loading ? 'Scanning...' : '.app'}
           </button>
-          <button onClick={openGameFolder} disabled={loading}>
+          <button onClick={openGameFolder}>
             {loading ? 'Scanning...' : 'Folder'}
           </button>
         </div>

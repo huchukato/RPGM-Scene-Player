@@ -3,15 +3,12 @@ import type { BrowserWindow as BrowserWindowType } from 'electron'
 const electron = createRequire(import.meta.url)('electron')
 const { app, BrowserWindow, dialog, ipcMain } = electron
 
-// Disable hardware acceleration so Pixi can upload VP9-in-MP4 video frames
-// without triggering WebGL "no video" errors in the game window.
-app.disableHardwareAcceleration()
 
 import path from 'path'
 import { fileURLToPath } from 'url'
 import fs from 'fs'
 import os from 'os'
-import { discoverGame, parseScenes } from './parser'
+import { discoverGame, isModernGame, parseScenes } from './parser'
 import type { Scene, GameInfo } from '../shared/types'
 
 const __filename = fileURLToPath(import.meta.url)
@@ -21,6 +18,100 @@ const isDev = !!process.env['ELECTRON_RENDERER_URL'] || process.env.NODE_ENV ===
 
 let mainWindow: BrowserWindowType | null = null
 let gameWindow: BrowserWindowType | null = null
+
+async function runMZRendererDiagnostic(gamePath: string): Promise<void> {
+  const game = discoverGame(gamePath)
+  if (!game || game.engine !== 'mz') throw new Error('Expected an RPG Maker MZ game')
+
+  const files = fs.readdirSync(game.moviesPath).filter(file => file.toLowerCase().endsWith('.webm'))
+  if (files.length === 0) throw new Error('No WEBM files found for video diagnostic')
+
+  const preloadPath = path.join(os.tmpdir(), `rpgm-mz-diagnostic-${process.pid}.cjs`)
+  fs.writeFileSync(preloadPath, `
+if (!process.mainModule) process.mainModule = { filename: require('path').join(__dirname, 'index.html') }
+if (!window.nw) {
+  const app = { argv: [], dataPath: require('os').homedir() + '/.rpgm-scene-player' }
+  const fakeWindow = { get: () => ({ menu: null, focus() {}, close() {}, on() {} }) }
+  window.nw = { App: app, Window: fakeWindow, gui: { App: app, Window: fakeWindow } }
+}
+`)
+
+  const diagnosticWindow = new BrowserWindow({
+    show: false,
+    webPreferences: {
+      nodeIntegration: true,
+      contextIsolation: false,
+      webSecurity: false,
+      preload: preloadPath
+    }
+  })
+
+  diagnosticWindow.webContents.on('console-message', (_event: Event, level: number, message: string) => {
+    console.log(`[mz-diagnostic:${level}]`, message)
+  })
+
+  try {
+    await diagnosticWindow.loadFile(path.join(game.wwwPath, 'index.html'))
+    const videoUrl = `file://${path.join(game.moviesPath, files[0])}`
+    const result = await diagnosticWindow.webContents.executeJavaScript(`
+      new Promise(resolve => {
+        const canvas = document.createElement('canvas')
+        const gl = canvas.getContext('webgl')
+        const info = gl && gl.getExtension('WEBGL_debug_renderer_info')
+        const video = document.createElement('video')
+        video.muted = true
+        video.playsInline = true
+        video.preload = 'auto'
+        video.src = ${JSON.stringify(videoUrl)}
+        const textureProbe = () => {
+          try {
+            const app = new PIXI.Application({ width: 32, height: 32, autoStart: false })
+            const texture = PIXI.Texture.from(video)
+            const sprite = new PIXI.Sprite(texture)
+            sprite.width = 32
+            sprite.height = 32
+            app.stage.addChild(sprite)
+            app.renderer.render(app.stage)
+            const pixels = app.renderer.extract.pixels(app.stage)
+            const alpha = pixels.filter((_, index) => index % 4 === 3).reduce((total, value) => total + value, 0)
+            const color = pixels.filter((_, index) => index % 4 !== 3).reduce((total, value) => total + value, 0)
+            app.destroy(true, { children: true, texture: true, baseTexture: true })
+            return { alpha, color }
+          } catch (error) {
+            return { error: String(error) }
+          }
+        }
+        const snapshot = event => ({
+          event,
+          webgl: !!gl,
+          renderer: info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : null,
+          vendor: info ? gl.getParameter(info.UNMASKED_VENDOR_WEBGL) : null,
+          pixiRenderer: window.Graphics && Graphics._app ? Graphics._app.renderer.type : null,
+          textureProbe: textureProbe(),
+          video: {
+            readyState: video.readyState,
+            paused: video.paused,
+            currentTime: video.currentTime,
+            videoWidth: video.videoWidth,
+            videoHeight: video.videoHeight,
+            error: video.error ? { code: video.error.code, message: video.error.message } : null
+          }
+        })
+        video.addEventListener('error', () => resolve(snapshot('error')), { once: true })
+        video.addEventListener('loadeddata', async () => {
+          try { await video.play() } catch {}
+          setTimeout(() => resolve(snapshot('playing')), 1500)
+        }, { once: true })
+        video.load()
+        setTimeout(() => resolve(snapshot('timeout')), 8000)
+      })
+    `)
+    console.log('[mz-diagnostic:result]', JSON.stringify(result))
+  } finally {
+    if (!diagnosticWindow.isDestroyed()) diagnosticWindow.destroy()
+    fs.rmSync(preloadPath, { force: true })
+  }
+}
 
 function createMainWindow(): void {
   const win = new BrowserWindow({
@@ -38,6 +129,14 @@ function createMainWindow(): void {
     titleBarStyle: 'hiddenInset'
   })
   mainWindow = win
+  win.webContents.on('did-finish-load', () => {
+    win.webContents.setZoomLevel(0)
+    win.webContents.setZoomFactor(1)
+    console.log('Main renderer zoom reset:', {
+      zoomFactor: win.webContents.getZoomFactor(),
+      zoomLevel: win.webContents.getZoomLevel()
+    })
+  })
 
   if (isDev) {
     win.loadURL(process.env['ELECTRON_RENDERER_URL'] as string)
@@ -54,8 +153,16 @@ function createMainWindow(): void {
 }
 
 const isTestLaunch = process.argv.includes('--test-launch')
+const mzDiagnosticArg = process.argv.indexOf('--test-mz-renderer')
+const mzDiagnosticPath = mzDiagnosticArg === -1 ? '' : process.argv[mzDiagnosticArg + 1]
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
+  if (mzDiagnosticPath) {
+    await runMZRendererDiagnostic(mzDiagnosticPath)
+    app.quit()
+    return
+  }
+
   if (!isTestLaunch) createMainWindow()
 
   app.on('activate', () => {
@@ -66,6 +173,11 @@ app.whenReady().then(() => {
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()
 })
+
+ipcMain.handle('get-renderer-scale', () => ({
+  zoomFactor: mainWindow?.webContents.getZoomFactor() ?? 0,
+  zoomLevel: mainWindow?.webContents.getZoomLevel() ?? 0
+}))
 
 ipcMain.on('scene-finished', () => {
   if (gameWindow && !gameWindow.isDestroyed()) {
@@ -132,8 +244,9 @@ function tempBaseForFolder(folder: string): string {
 }
 
 async function launchGameScene(gameInfo: GameInfo, scene: Scene): Promise<void> {
-  const tempDir = fs.mkdtempSync(path.join(tempBaseForFolder(gameInfo.wwwPath), 'rpgm-scene-'))
   const source = gameInfo.wwwPath
+  const modern = isModernGame(gameInfo)
+  const tempDir = fs.mkdtempSync(path.join(tempBaseForFolder(source), 'rpgm-scene-'))
 
   copyDirectory(source, tempDir, ['movies'])
   fs.symlinkSync(gameInfo.moviesPath, path.join(tempDir, 'movies'))
@@ -145,8 +258,34 @@ async function launchGameScene(gameInfo: GameInfo, scene: Scene): Promise<void> 
     fs.writeFileSync(yspPath, ysp)
   }
 
-  // Start the engine directly on the blank Scene Player map so that SCENE - START
-  // transfers to the same map and the Game_Interpreter is not reset.
+  if (modern) {
+    const pkdPath = path.join(tempDir, 'js', 'plugins', 'PKD_VPlayer.js')
+    if (fs.existsSync(pkdPath)) {
+      const pkd = fs.readFileSync(pkdPath, 'utf-8').replace(/\r\n/g, '\n')
+        .replace(
+          "this.videoTexture.baseTexture.on('loaded', () => {",
+          "this.videoTexture.baseTexture.on('loaded', () => {\n                        console.log('[RPGMSceneLauncher:PKD] texture-loaded', this.id);"
+        )
+        .replace(
+          "const targetW = Graphics.width;\n            const targetH = Graphics.height;\n            const vidW = this.videoElement.videoWidth;\n            const vidH = this.videoElement.videoHeight;\n            const scale = Math.min(targetW / vidW, targetH / vidH);",
+          "const renderer = Graphics._app && Graphics._app.renderer;\n            const targetW = Graphics.width || Graphics.boxWidth || (renderer && renderer.width) || 1280;\n            const targetH = Graphics.height || Graphics.boxHeight || (renderer && renderer.height) || 720;\n            const vidW = this.videoElement.videoWidth;\n            const vidH = this.videoElement.videoHeight;\n            const videoCanvas = document.createElement('canvas');\n            videoCanvas.width = vidW;\n            videoCanvas.height = vidH;\n            const videoCanvasContext = videoCanvas.getContext('2d');\n            const canvasTexture = PIXI.Texture.from(videoCanvas);\n            this.videoTexture = canvasTexture;\n            this.videoSprite.texture = canvasTexture;\n            const copyVideoFrame = () => {\n              if (this.destroyed || this.hasEnded || !this.videoElement || !canvasTexture.baseTexture) return;\n              videoCanvasContext.drawImage(this.videoElement, 0, 0, vidW, vidH);\n              canvasTexture.baseTexture.update();\n              requestAnimationFrame(copyVideoFrame);\n            };\n            requestAnimationFrame(copyVideoFrame);\n            const scale = Math.min(targetW / vidW, targetH / vidH);"
+        )
+        .replace(
+          'this.addChild(this.videoSprite);',
+          "this.addChild(this.videoSprite);\n            console.log('[RPGMSceneLauncher:PKD] sprite-added', JSON.stringify({ id: this.id, width: this.videoSprite.width, height: this.videoSprite.height, videoWidth: vidW, videoHeight: vidH }));"
+        )
+        .replace(
+          'const playPromise = this.videoElement.play();',
+          "this.videoElement.muted = true;\n            this.videoElement.playsInline = true;\n            this.videoElement.addEventListener('error', () => console.error('[RPGMSceneLauncher:PKD] video-error', this.id, this.videoElement.error));\n            const refreshVideoTexture = () => {\n              if (this.destroyed || !this.videoElement || this.hasEnded || !this.videoTexture || !this.videoTexture.baseTexture) return;\n              const resource = this.videoTexture.baseTexture.resource;\n              if (resource && typeof resource.update === 'function') resource.update();\n              requestAnimationFrame(refreshVideoTexture);\n            };\n            requestAnimationFrame(refreshVideoTexture);\n            const playPromise = this.videoElement.play();\n            setTimeout(() => {\n              var state = { id: this.id, readyState: this.videoElement.readyState, paused: this.videoElement.paused, currentTime: this.videoElement.currentTime, videoWidth: this.videoElement.videoWidth, videoHeight: this.videoElement.videoHeight, visible: this.visible, worldAlpha: this.worldAlpha, spriteVisible: this.videoSprite && this.videoSprite.visible, spriteAlpha: this.videoSprite && this.videoSprite.worldAlpha };\n              try {\n                var pixels = Graphics._app.renderer.extract.pixels(this.videoSprite);\n                var color = 0;\n                for (var i = 0; i < pixels.length; i += 4) color += pixels[i] + pixels[i + 1] + pixels[i + 2];\n                state.pixelColorSum = color;\n              } catch (error) { state.pixelProbeError = String(error); }\n              try {\n                var probe = document.createElement('canvas');\n                probe.width = 8; probe.height = 8;\n                var context = probe.getContext('2d');\n                context.drawImage(this.videoElement, 0, 0, 8, 8);\n                var data = context.getImageData(0, 0, 8, 8).data;\n                var decodedColor = 0;\n                for (var j = 0; j < data.length; j += 4) decodedColor += data[j] + data[j + 1] + data[j + 2];\n                state.decodedColorSum = decodedColor;\n              } catch (error) { state.decodeProbeError = String(error); }\n              try {\n                var stage = Graphics._app && Graphics._app.stage;\n                state.stageIsScene = stage === SceneManager._scene;\n                state.videoParentIsScene = this.parent === SceneManager._scene;\n                state.videoChildIndex = this.parent ? this.parent.getChildIndex(this) : -1;\n                var stagePixels = new Uint8Array(0);\n                var stageColor = 0;\n                for (var k = 0; k < stagePixels.length; k += 4) stageColor += stagePixels[k] + stagePixels[k + 1] + stagePixels[k + 2];\n                state.stagePixelColorSum = stageColor; state.rendererSize = Graphics._app && Graphics._app.renderer ? Graphics._app.renderer.width + 'x' + Graphics._app.renderer.height : null;\n              } catch (error) { state.stageProbeError = String(error); }\n              console.log('[RPGMSceneLauncher:PKD] video-state', JSON.stringify(state));\n            }, 1500);"
+        )
+        .replace(
+          "if (scene._spriteset && scene._spriteset.__animLayerBelowPics) {\n                        scene._spriteset.__animLayerBelowPics.addChild(video);\n                    } else if (scene._spriteset) {\n                        scene._spriteset.addChild(video);\n                    }",
+          "scene.addChild(video);"
+        )
+      fs.writeFileSync(pkdPath, pkd)
+    }
+  }
+
   const systemPath = path.join(tempDir, 'data', 'System.json')
   if (fs.existsSync(systemPath)) {
     const system = JSON.parse(fs.readFileSync(systemPath, 'utf-8'))
@@ -156,6 +295,19 @@ async function launchGameScene(gameInfo: GameInfo, scene: Scene): Promise<void> 
     fs.writeFileSync(systemPath, JSON.stringify(system, null, 2))
   }
 
+  const commands = modern
+    ? scene.commands.filter(command => {
+        if (command.code === 201) return false
+        if (command.code !== 357) return true
+        const [pluginName, commandName, , args] = command.parameters as [string, string, string, Record<string, unknown>]
+        if (pluginName !== 'EliMZ_PictureManager') return true
+        return !(
+          (commandName === 'cmd_fullShow' && args?.filename === '!black') ||
+          (commandName === 'cmd_advancedMovePicture' && args?.id === '999')
+        )
+      })
+    : scene.commands
+
   const launchConfig = {
     sceneId: scene.id,
     mapId: scene.mapId,
@@ -163,12 +315,13 @@ async function launchGameScene(gameInfo: GameInfo, scene: Scene): Promise<void> 
     pageIndex: scene.pageIndex,
     commandOffset: scene.commandOffset,
     commandEnd: scene.commandEnd,
-    commands: scene.commands
+    commands
   }
   fs.writeFileSync(path.join(tempDir, 'scene-launch.json'), JSON.stringify(launchConfig, null, 2))
 
+  const launcherFile = isModernGame(gameInfo) ? 'scene-launcher-modern.js' : 'scene-launcher.js'
   const pluginPath = path.join(tempDir, 'js', 'plugins', 'RPGMSceneLauncher.js')
-  fs.writeFileSync(pluginPath, fs.readFileSync(path.join(__dirname, '../../public/scene-launcher.js'), 'utf-8'))
+  fs.writeFileSync(pluginPath, fs.readFileSync(path.join(__dirname, '../../public', launcherFile), 'utf-8'))
 
   const pluginsJsPath = path.join(tempDir, 'js', 'plugins.js')
   let pluginsJs = fs.readFileSync(pluginsJsPath, 'utf-8')
@@ -192,16 +345,33 @@ async function launchGameScene(gameInfo: GameInfo, scene: Scene): Promise<void> 
 
   const preloadStub = path.join(tempDir, 'rpgm-preload.js')
   fs.writeFileSync(preloadStub, `
+if (!process.mainModule) {
+  try {
+    process.mainModule = { filename: require('path').join(__dirname, 'index.html') }
+  } catch (e) {
+    process.mainModule = { filename: window.location.href.replace('file://', '') }
+  }
+}
+
 if (!window.nw) {
   const dataPath = require('os').homedir() + '/.rpgm-scene-player'
   const app = { argv: [], dataPath: dataPath }
+  const fakeWindow = {
+    get: function() {
+      return {
+        menu: null,
+        focus: function() {},
+        close: function() {},
+        on: function() {}
+      }
+    }
+  }
   window.nw = {
     App: app,
+    Window: fakeWindow,
     gui: {
       App: app,
-      Window: {
-        get: function() { return { menu: null, focus: function() {}, close: function() {} } }
-      },
+      Window: fakeWindow,
       Menu: function(opts) {
         this.type = opts && opts.type
         this.createMacBuiltin = function() {}

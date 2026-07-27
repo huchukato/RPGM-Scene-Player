@@ -2,6 +2,7 @@ export interface GameInfo {
   folder: string
   wwwPath: string
   engine: 'mv' | 'mz'
+  rpgMakerVersion: string
   title: string
   dataPath: string
   moviesPath: string
