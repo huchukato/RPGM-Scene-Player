@@ -4,6 +4,8 @@ release
 dev.log
 *.log
 .DS_Store
+RELEASES.md
+F95.md
 .env
 .env.*
 .idea
