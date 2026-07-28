@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/versione-0.2.1-blue" alt="Versione" />
+  <img src="https://img.shields.io/badge/versione-0.2.2-blue" alt="Versione" />
   <img src="https://img.shields.io/badge/licenza-MIT-green" alt="Licenza" />
   <img src="https://img.shields.io/badge/piattaforme-macOS%20%7C%20Linux%20%7C%20Windows-lightgrey" alt="Piattaforme" />
 </p>
@@ -26,6 +26,7 @@ Scansiona i file JSON di `data/` e la cartella `movies/` del gioco, raggruppa i 
 - Dialoghi e nomi dei personaggi nelle scene MZ moderne; Invio, Spazio o clic avanzano la battuta, con avanzamento automatico di fallback.
 - Chiusura automatica della finestra di gioco al termine della scena.
 - Supporto riproduzione Booty Call: parsing e raggruppamento dei video NTL per personaggio, outfit e azione, con loop in-game e avanzamento tramite clic o tasto.
+- Supporto DK_Video_Player per giochi non NTL (es. Celina's Calling), estraendo i video dai comandi plugin `LoadVideo`.
 
 ## 📋 Requisiti
 

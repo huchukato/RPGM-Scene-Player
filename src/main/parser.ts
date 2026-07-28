@@ -375,6 +375,9 @@ function extractVideoName(cmd: GameCommand): string | null {
     if (pluginName === 'PKD_VPlayer' && pluginCommand === 'ShowVAnim' && args && args.id) {
       return String(args.id)
     }
+    if (pluginName === 'DK_Video_Player' && pluginCommand === 'LoadVideo' && args && args.src) {
+      return String(args.src)
+    }
   }
 
   return null
