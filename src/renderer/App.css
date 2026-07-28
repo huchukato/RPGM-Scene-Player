@@ -69,6 +69,36 @@
   text-align: right;
 }
 
+.booty-call-chooser {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 20px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--surface-hover);
+  flex-shrink: 0;
+}
+
+.booty-call-chooser button {
+  padding: 7px 11px;
+  font-size: 12px;
+}
+
+.booty-call-chooser div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.booty-call-chooser strong {
+  font-size: 14px;
+}
+
+.booty-call-chooser span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
 .scene-grid {
   flex: 1;
   overflow-y: auto;

@@ -1,6 +1,6 @@
 {
   "name": "rpgm-scene-player",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "A cross-platform Scene Player for RPG Maker MV/MZ games that catalogs cinematic scenes and plays them through the original game engine.",
   "main": "out/main/index.js",
   "author": "",

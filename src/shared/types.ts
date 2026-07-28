@@ -15,6 +15,8 @@ export interface Scene {
   mapName: string
   eventId: number
   eventName: string
+  startX: number
+  startY: number
   pageIndex: number
   commandOffset: number
   commandEnd: number
@@ -23,6 +25,11 @@ export interface Scene {
   texts: string[]
   pictures: string[]
   category: 'scenes' | 'booty-calls' | 'other'
+  bootyCall?: {
+    character: string
+    action: string
+    outfit: number
+  }
   thumbnail?: string
   fullscreen: boolean
 }

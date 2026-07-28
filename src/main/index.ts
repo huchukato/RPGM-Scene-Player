@@ -19,6 +19,8 @@ const isDev = !!process.env['ELECTRON_RENDERER_URL'] || process.env.NODE_ENV ===
 let mainWindow: BrowserWindowType | null = null
 let gameWindow: BrowserWindowType | null = null
 
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required')
+
 async function runMZRendererDiagnostic(gamePath: string): Promise<void> {
   const game = discoverGame(gamePath)
   if (!game || game.engine !== 'mz') throw new Error('Expected an RPG Maker MZ game')
@@ -255,7 +257,21 @@ async function launchGameScene(gameInfo: GameInfo, scene: Scene): Promise<void> 
   if (fs.existsSync(yspPath)) {
     const ysp = fs.readFileSync(yspPath, 'utf-8')
       .replace(/video\.crossOrigin = 'anonymous';?/g, '')
+      .replace(
+        /t\.texture\.baseTexture\.source\.play\(\)/g,
+        "(function(s){ s.playsInline = true; s.muted = false; var p = s.play(); if (p && p.catch) p.catch(function(e){ console.error('[RPGMSceneLauncher] YSP play unmuted failed:', e); s.muted = true; p = s.play(); if (p && p.catch) p.catch(function(e2){ console.error('[RPGMSceneLauncher] YSP play muted also failed:', e2); }); }); })(t.texture.baseTexture.source)"
+      )
     fs.writeFileSync(yspPath, ysp)
+  }
+
+  const rpgObjectsPath = path.join(tempDir, 'js', 'rpg_objects.js')
+  if (fs.existsSync(rpgObjectsPath)) {
+    const rpgObjects = fs.readFileSync(rpgObjectsPath, 'utf-8')
+      .replace(
+        /Game_Interpreter\.prototype\.videoFileExt = function\(\) \{[\s\S]*?return '\.mp4';[\s\S]*?\};/,
+        "Game_Interpreter.prototype.videoFileExt = function() { return '.mp4'; };"
+      )
+    fs.writeFileSync(rpgObjectsPath, rpgObjects)
   }
 
   if (modern) {
@@ -289,9 +305,9 @@ async function launchGameScene(gameInfo: GameInfo, scene: Scene): Promise<void> 
   const systemPath = path.join(tempDir, 'data', 'System.json')
   if (fs.existsSync(systemPath)) {
     const system = JSON.parse(fs.readFileSync(systemPath, 'utf-8'))
-    system.startMapId = 37
-    system.startX = 8
-    system.startY = 7
+    system.startMapId = scene.mapId
+    system.startX = scene.startX
+    system.startY = scene.startY
     fs.writeFileSync(systemPath, JSON.stringify(system, null, 2))
   }
 
@@ -325,14 +341,17 @@ async function launchGameScene(gameInfo: GameInfo, scene: Scene): Promise<void> 
 
   const pluginsJsPath = path.join(tempDir, 'js', 'plugins.js')
   let pluginsJs = fs.readFileSync(pluginsJsPath, 'utf-8')
-  if (!pluginsJs.includes('RPGMSceneLauncher')) {
-    const pluginEntry = '{"name":"RPGMSceneLauncher","status":true,"description":"Scene launcher for RPGM Scene Player","parameters":{}}'
-    const trimmed = pluginsJs.trimEnd()
-    if (trimmed.endsWith('];')) {
-      const body = trimmed.slice(0, -1)
-      const insertAt = body.lastIndexOf(']')
-      pluginsJs = body.slice(0, insertAt) + ',' + pluginEntry + body.slice(insertAt) + '\n'
-    }
+  const pluginsMatch = pluginsJs.match(/\[[\s\S]*\]/)
+  if (pluginsMatch && pluginsMatch.index !== undefined) {
+    const plugins = JSON.parse(pluginsMatch[0])
+      .filter((p: any) => p.name !== 'LovenseIntegration')
+    plugins.push({
+      name: 'RPGMSceneLauncher',
+      status: true,
+      description: 'Scene launcher for RPGM Scene Player',
+      parameters: {}
+    })
+    pluginsJs = pluginsJs.slice(0, pluginsMatch.index) + JSON.stringify(plugins, null, 2) + pluginsJs.slice(pluginsMatch.index + pluginsMatch[0].length)
     fs.writeFileSync(pluginsJsPath, pluginsJs)
   }
 
@@ -387,6 +406,44 @@ function patchedRequire(id) {
 }
 if (window.require) window.require = patchedRequire
 if (global.require) global.require = patchedRequire
+
+window.lovenseCommand = function() {}
+
+function rpgmCreateArrow() {
+  var style = document.createElement('style')
+  style.textContent = '#rpgm-scene-arrow{display:none;position:fixed;bottom:24px;left:50%;transform:translateX(-50%);width:0;height:0;border-left:12px solid transparent;border-right:12px solid transparent;border-top:18px solid #fff;filter:drop-shadow(0 0 4px #000);z-index:9999;animation:rpgmArrowPulse 1s infinite;pointer-events:none}@keyframes rpgmArrowPulse{0%,100%{opacity:.6}50%{opacity:1}}'
+  document.head.appendChild(style)
+  var arrow = document.createElement('div')
+  arrow.id = 'rpgm-scene-arrow'
+  document.body.appendChild(arrow)
+  setInterval(function() {
+    var show = false
+    try { show = window.$gameMap && $gameMap._interpreter && $gameMap._interpreter._waitCount > 0 && window.Graphics && Graphics.isVideoPlaying(); } catch(e){}
+    arrow.style.display = show ? 'block' : 'none'
+  }, 100)
+}
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', rpgmCreateArrow)
+} else {
+  rpgmCreateArrow()
+}
+
+function rpgmAdvanceScene() {
+  if (window.$gameMap && $gameMap._interpreter && $gameMap._interpreter._waitCount > 0) {
+    $gameMap._interpreter._waitCount = 0
+    try { if (window.Graphics && Graphics._video) Graphics._video.pause(); } catch(e){}
+  }
+}
+window.addEventListener('keydown', function(e) {
+  if (e.key === 'Enter' || e.key === ' ' || e.code === 'Space' || e.key === 'z' || e.key === 'Z') {
+    rpgmAdvanceScene()
+  }
+}, true)
+window.addEventListener('mousedown', function(e) {
+  if (e.button === 0) {
+    rpgmAdvanceScene()
+  }
+}, true)
 `)
 
   const gWin = new BrowserWindow({
@@ -401,6 +458,11 @@ if (global.require) global.require = patchedRequire
     fullscreen: scene.fullscreen
   })
   gameWindow = gWin
+
+  gWin.webContents.session.webRequest.onBeforeRequest(
+    { urls: ['*://*.lovense.club/*', '*://www.nlt-media.net/*', '*://*/lovenseConnect/*'] },
+    (_details: any, callback: any) => callback({ cancel: true })
+  )
 
   gWin.webContents.on('console-message', (_event: Event, level: number, message: string) => {
     const prefix = '[game]'

@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.2.0-blue" alt="Version" />
+  <img src="https://img.shields.io/badge/version-0.2.1-blue" alt="Version" />
   <img src="https://img.shields.io/badge/license-MIT-green" alt="License" />
   <img src="https://img.shields.io/badge/platforms-macOS%20%7C%20Linux%20%7C%20Windows-lightgrey" alt="Platforms" />
 </p>
@@ -25,6 +25,7 @@ It scans a game's `data/` JSON files and `movies/` folder, groups videos into sc
 - Supports modern RPG Maker MZ 1.7.0+ scene playback, including PKD_VPlayer video sequences.
 - Shows dialogue and speaker names during modern MZ scene playback; press Enter, Space, or click to advance, with automatic fallback progression.
 - Auto-closes the game window when the scene finishes.
+- Booty Call playback support: parses and groups NTL Booty Call videos by character, outfit, and action, with in-game loop and click/key advance.
 
 ## 📋 Requirements
 
