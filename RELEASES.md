@@ -1,38 +1,10 @@
 # Release Notes
 
-## v0.2.2
-
-### Highlights
-
-Adds support for the `DK_Video_Player` plugin used by non-NTL games such as *Celina's Calling*, extracting scenes from `LoadVideo` plugin commands and preserving the original `Play`/`Stop` flow.
-
-### Downloads
-
-| Platform | Artifact |
-|----------|----------|
-| macOS (Apple Silicon) | `RPGM Scene Player-0.2.2-arm64.dmg` |
-| Linux (ARM64) | `rpgm-scene-player-0.2.2-arm64.tar.gz` |
-| Windows (ARM64) | `RPGM Scene Player-0.2.2-arm64-win.zip` |
-
-### ✨ Features
-
-- Recognizes `DK_Video_Player::LoadVideo` commands and resolves the `src` movie file.
-- Adds these scenes to the React scene grid with thumbnails and in-game playback.
-
-### 🐛 Bug Fixes
-
-- Fixes missing scene parsing for non-NTL games that do not use `Play Movie`, `YSP_VideoPlayer`, or `PKD_VPlayer`.
-
-### 📝 Notes
-
-- Game data is still copied to a temporary directory and never modified.
-- Release binaries are built separately and uploaded to GitHub Releases.
-
 ## v0.2.1
 
 ### Highlights
 
-Booty Call scenes from NTL Media games are now playable through **Play Scene in Game**, with correct map launch, character/outfit/action grouping, and a click/key-to-advance video loop.
+Booty Call scenes from NTL Media games are now playable through **Play Scene in Game**, with correct map launch, character/outfit/action grouping, and a click/key-to-advance video loop. This release also adds support for the `DK_Video_Player` plugin used by non-NTL games such as *Celina's Calling*.
 
 ### Downloads
 
@@ -46,6 +18,8 @@ Booty Call scenes from NTL Media games are now playable through **Play Scene in 
 
 - Parses and groups NTL Booty Call videos (`BC-*`) by character, outfit, and action in the React UI.
 - Adds an in-game continue arrow overlay for Booty Call video parts.
+- Recognizes `DK_Video_Player::LoadVideo` commands and resolves the `src` movie file.
+- Adds DK scenes to the React scene grid with thumbnails and in-game playback.
 
 ### 🐛 Bug Fixes
 
@@ -53,6 +27,7 @@ Booty Call scenes from NTL Media games are now playable through **Play Scene in 
 - Disables the problematic Lovense plugin and stubs its network calls.
 - Applies Electron `autoplay-policy` and `playsInline`/`muted` fallbacks so videos start without user gesture.
 - Ensures Booty Call scenes start on the correct map and coordinates.
+- Fixes missing scene parsing for non-NTL games that do not use `Play Movie`, `YSP_VideoPlayer`, or `PKD_VPlayer`.
 
 ### 📝 Notes
 
