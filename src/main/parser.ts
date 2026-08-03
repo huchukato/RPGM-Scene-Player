@@ -521,7 +521,7 @@ function deriveSceneTitle(eventName: string, firstVideo: string, firstText: stri
 
 function deriveCategory(eventName: string, firstVideo: string, texts: string[], pictures?: string[]): 'scenes' | 'booty-calls' | 'other' {
   const name = (eventName || '').trim()
-  if (/^BCN\s*[-–]/i.test(name) || name.toLowerCase().startsWith('booty call') || /^BC-/i.test(path.parse(firstVideo).name)) return 'booty-calls'
+  if (/^BCN\s*[-–]/i.test(name) || name.toLowerCase().startsWith('booty call') || /^BC-/i.test(path.parse(firstVideo || '').name)) return 'booty-calls'
   if (/^SCN\s*[-–]/i.test(name) || firstVideo || texts.length > 0 || (pictures && pictures.length > 0)) return 'scenes'
   return 'other'
 }
