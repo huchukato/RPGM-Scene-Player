@@ -249,12 +249,6 @@ function extractScenesFromEvent(
         const commandEnd = list.length
         scenes.push(buildScene(gameInfo, mapId, mapName, event, pageIndex, commandOffset, commandEnd, videos, texts, pictures, list))
       }
-    } else {
-      const distinctPictures = [...new Set(pictures)]
-      const nonGenericCount = distinctPictures.filter(p => !isGenericPicture(p)).length
-      if (distinctPictures.length >= 10 && nonGenericCount > 0) {
-        scenes.push(buildScene(gameInfo, mapId, mapName, event, pageIndex, 0, list.length, [], texts, pictures, list))
-      }
     }
   }
 
@@ -360,10 +354,6 @@ function filterBootyCallCommands(commands: GameCommand[], videoNames: Set<string
     })
 }
 
-function isGenericPicture(name: string): boolean {
-  return /^(black|white|none|blank|transparent)$/i.test(name)
-}
-
 function extractVideoName(cmd: GameCommand): string | null {
   if (cmd.code === 261 && cmd.parameters.length > 0) {
     // Native Play Movie command
@@ -429,11 +419,10 @@ function buildScene(
   list: GameCommand[]
 ): Scene {
   const firstVideo = videos[0]
-  const firstRealPicture = pictures.find(p => !isGenericPicture(p))
-  const title = deriveSceneTitle(event.name, firstVideo, texts[0], firstRealPicture)
+  const title = deriveSceneTitle(event.name, firstVideo, texts[0])
   const category = videos.some(video => /^BC-/i.test(path.parse(video).name))
     ? 'booty-calls'
-    : deriveCategory(event.name, firstVideo, texts, pictures)
+    : deriveCategory(event.name, firstVideo, texts)
 
   return {
     id: `${mapId}-${event.id}-${pageIndex}-${commandOffset}`,
@@ -511,18 +500,16 @@ function buildCommonEventScene(gameInfo: GameInfo, ce: any): Scene {
   }
 }
 
-function deriveSceneTitle(eventName: string, firstVideo: string, firstText: string, firstPicture?: string): string {
+function deriveSceneTitle(eventName: string, firstVideo: string, firstText: string): string {
   if (eventName && eventName !== 'EV' && !/^EV\d+$/.test(eventName)) return eventName
   if (firstText) return firstText.slice(0, 40)
-  if (firstVideo) return firstVideo
-  if (firstPicture) return firstPicture
-  return 'Scene'
+  return firstVideo
 }
 
-function deriveCategory(eventName: string, firstVideo: string, texts: string[], pictures?: string[]): 'scenes' | 'booty-calls' | 'other' {
+function deriveCategory(eventName: string, firstVideo: string, texts: string[]): 'scenes' | 'booty-calls' | 'other' {
   const name = (eventName || '').trim()
-  if (/^BCN\s*[-–]/i.test(name) || name.toLowerCase().startsWith('booty call') || /^BC-/i.test(path.parse(firstVideo || '').name)) return 'booty-calls'
-  if (/^SCN\s*[-–]/i.test(name) || firstVideo || texts.length > 0 || (pictures && pictures.length > 0)) return 'scenes'
+  if (/^BCN\s*[-–]/i.test(name) || name.toLowerCase().startsWith('booty call') || /^BC-/i.test(path.parse(firstVideo).name)) return 'booty-calls'
+  if (/^SCN\s*[-–]/i.test(name) || firstVideo || texts.length > 0) return 'scenes'
   return 'other'
 }
 
