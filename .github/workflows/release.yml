@@ -25,7 +25,11 @@ jobs:
         shell: bash
         run: |
           npm ci
-          npm run build
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            npx electron-vite build
+          else
+            npm run build
+          fi
           npx electron-builder --publish never
 
       - name: Upload artifacts
