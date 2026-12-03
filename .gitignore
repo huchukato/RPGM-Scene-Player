@@ -13,3 +13,4 @@ F95.md
 coverage
 dist
 *.local
+**/Icon?
