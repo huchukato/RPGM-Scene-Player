@@ -1,6 +1,6 @@
-# Release Notes
+# Changelog
 
-## v0.2.1
+## [0.2.1]
 
 ### Highlights
 
@@ -34,7 +34,7 @@ Booty Call scenes from NTL Media games are now playable through **Play Scene in 
 - Game data is still copied to a temporary directory and never modified.
 - Release binaries are built separately and uploaded to GitHub Releases.
 
-## v0.2.0
+## [0.2.0]
 
 ### 🎉 Highlights
 
@@ -69,7 +69,7 @@ Modern RPG Maker MZ scene playback is now supported alongside the stable legacy 
 - Game data is copied to a temporary launch directory and is never modified.
 - Release binaries (`release/`) are not included in the repository; they are uploaded separately to GitHub Releases.
 
-## v0.1.0
+## [0.1.0]
 
 ### 🎉 Highlights
 
