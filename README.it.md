@@ -1,8 +1,6 @@
 # RPGM Scene Player
 
-<p align="center">
-  <img src="img/logo_512.png" width="128" alt="Logo di RPGM Scene Player" />
-</p>
+![RPGM Scene Player](img/banner.jpeg)
 
 <p align="center">
   <img src="https://img.shields.io/badge/versione-0.2.1-blue" alt="Versione" />
